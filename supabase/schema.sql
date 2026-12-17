@@ -43,9 +43,9 @@ create policy "own response: read"   on public.responses for select to authentic
 create policy "admin: read all"      on public.responses for select to authenticated
   using (public.is_admin());
 create policy "own response: insert" on public.responses for insert to authenticated
-  with check (user_id = auth.uid() and public.is_team_email());
+  with check (user_id = auth.uid());
 create policy "own response: update" on public.responses for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_team_email());
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 create policy "scenarios: anyone reads" on public.config for select to anon, authenticated
   using (true);
