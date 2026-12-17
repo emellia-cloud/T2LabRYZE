@@ -45,7 +45,7 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <script src="config.js"></script>
 </head><body>
 <header><div class="wrap">
-<div class="eye">RYZE Customer Experience · Tier 2 · v3.3 timer</div>
+<div class="eye">RYZE Customer Experience · Tier 2 · v3.4 timer</div>
 <h1>Solve It <em>Right</em>: Practice Lab</h1>
 <p id="intro">Directions: once you click Start, you have 1 hour to complete everything. There are three escalations to work through, plus a short feedback section. Click Start when you are ready. Answers submitted after 1 hour are saved but marked void. There are no trick questions.</p>
 <nav id="nav"><button id="tabP" aria-selected="true">Practice</button><button id="tabR" aria-selected="false" hidden>Team report</button><button id="tabE" aria-selected="false" hidden>Edit scenarios</button><button id="signout" class="out" hidden>Sign out</button></nav>
@@ -189,7 +189,7 @@ function collect(){const d={name:who.value,email:val("email"),scenarios:{},feedb
 function setStatus(t,c){const s=$("#status");s.textContent="";if(t)s.append(el("div",{cls:"msg "+c,text:t}))}
 
 // ---- timer ----
-const LIMIT=3600000;let startedAt=null,timerId=null,skew=0;
+const LIMIT=3600000;const fmtDur=s=>s==null?"-":Math.floor(s/60)+"m "+String(s%60).padStart(2,"0")+"s";let startedAt=null,timerId=null,skew=0;
 async function serverSkew(){try{const{data}=await sb.rpc("server_now");return new Date(data).getTime()-Date.now()}catch(e){return 0}}
 function tick(){const left=startedAt+LIMIT-(Date.now()+skew),t=$("#timer");
  if(left>0){const m=Math.floor(left/60000),s=Math.floor(left%60000/1000);t.textContent="Time left: "+m+":"+String(s).padStart(2,"0");t.className="msg "+(left<600000?"info":"ok")}
@@ -230,26 +230,26 @@ async function loadReport(){const R=$("#report");R.textContent="Loading response
  R.textContent="";
  const n=ALL.length,rat=k=>ALL.reduce((a,d)=>a+Object.values(d.coaching||{}).filter(c=>c&&String(c.rating).startsWith(k)).length,0);
  const total=T2.length,conf=n?(ALL.reduce((a,d)=>a+(+d.feedback.confidence||0),0)/n).toFixed(1):"-";
- const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Void (late)",ALL.filter(d=>d.void).length],["Avg confidence",conf+" / 5"],["Latest submission",n?new Date(Math.max(...ALL.map(d=>d.submittedAt||0))).toLocaleDateString():"-"]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
+ const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Void (late)",ALL.filter(d=>d.void).length],["Avg time taken",(()=>{const t=ALL.filter(d=>d.durationSec!=null).map(d=>d.durationSec);return t.length?fmtDur(Math.round(t.reduce((a,b)=>a+b,0)/t.length)):"-"})()],["Avg confidence",conf+" / 5"],["Latest submission",n?new Date(Math.max(...ALL.map(d=>d.submittedAt||0))).toLocaleDateString():"-"]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
  const gen=el("div",{cls:"card"},[el("h2",{text:"Claude's team report"}),el("p",{cls:"sub",text:"What is good, what is not, and how agents handled each scenario. Based on everyone who submitted within the hour. Late (void) answers are listed below but left out of this report."})]);
  const gb=el("button",{cls:"btn",text:"Generate team report"});const go=el("div",{cls:"rep",id:"repout"});gen.append(gb,go);R.append(gen);
  gb.onclick=()=>genReport(gb,go);
  const tc=el("div",{cls:"card"},[el("h2",{text:"Who has responded"})]);const tw=el("div",{cls:"tw"});const tb=el("table");
- tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM","Submitted","Status"].map(h=>el("th",{text:h})))]));const body=el("tbody");
+ tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM","Submitted","Time taken","Status"].map(h=>el("th",{text:h})))]));const body=el("tbody");
  const pr=c=>c?c.rating:"-";
- ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,d.submittedAt?new Date(d.submittedAt).toLocaleDateString():"-",d.void?"Void (late)":"On time"].map(t=>el("td",{text:String(t)}))))});
- if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:"5"})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
+ ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,d.submittedAt?new Date(d.submittedAt).toLocaleDateString():"-",fmtDur(d.durationSec),d.void?"Void (late)":"On time"].map(t=>el("td",{text:String(t)}))))});
+ if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:"6"})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
  const dc=el("div",{cls:"card"},[el("h2",{text:"Every answer"}),el("p",{cls:"sub",text:"Open an agent to read their thinking, reply and feedback."})]);
- ALL.forEach(d=>{const dt=el("details");dt.append(el("summary",{text:d.name+" · "+d.tl+" · "+d.csm+(d.void?" · VOID (late)":"")}));
+ ALL.forEach(d=>{const dt=el("details");dt.append(el("summary",{text:d.name+" · "+d.tl+" · "+d.csm+" · "+fmtDur(d.durationSec)+(d.void?" · VOID (late)":"")}));
   SC.forEach(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id];dt.append(el("h3",{text:s.title,style:"margin:12px 0 4px;font-size:16px"}),el("p",{cls:"pre",text:"Decision: "+x.decision+"\nThinking: "+x.why+"\n\nReply:\n"+x.reply}))});
   const f=d.feedback;dt.append(el("p",{cls:"pre",text:"Needs more help with: "+f.hard+"\nConfusing: "+f.confusing+"\nHardest: "+f.hardest+"\nWould help: "+(f.help||[]).join("; ")+"\nOther: "+f.more}));dc.append(dt)});R.append(dc)}
 async function genReport(b,out){
  const valid=ALL.filter(d=>!d.void);if(!valid.length){out.textContent="No on-time responses yet. Late (void) answers are not included in the report.";return}
  b.disabled=true;out.textContent="Claude is reading every response. This can take a minute…";
  const cut=(t,n)=>String(t||"").slice(0,n);
- const data=valid.map(d=>({agent:d.name,tl:d.tl,csm:d.csm,confidence:d.feedback.confidence,hard:cut(d.feedback.hard,400),confusing:cut(d.feedback.confusing,400),help:d.feedback.help,more:cut(d.feedback.more,200),
+ const data=valid.map(d=>({agent:d.name,tl:d.tl,csm:d.csm,minutes_taken:d.durationSec!=null?Math.round(d.durationSec/60):null,confidence:d.feedback.confidence,hard:cut(d.feedback.hard,400),confusing:cut(d.feedback.confusing,400),help:d.feedback.help,more:cut(d.feedback.more,200),
   scenarios:SC.map(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id]||{};return{s:s.title,decision:x.decision,why:cut(x.why,350),reply:cut(x.reply,500)}})}));
- const p="You are the QA and Training analyst for RYZE Customer Experience. Judge each reply against our training pointers: understand the concern, use tools well (validate first, never give wrong information), and respond with empathy, positive scripting, alternatives and clarity. Below are practice responses from Tier 2 agents on escalation scenarios, with no ratings assigned yet, plus their own feedback. Write a clear, warm report for April, the QA and Training Manager, with these headings: What is working well. What is not working. How agents handled each scenario (one short paragraph per scenario, include how many chose self, TL or CSM and whether that fits). Which pointer needs the most reinforcement (understanding the concern, using tools, responding to the customer). Difficult conversations agents asked for help with (group into themes with counts). What is confusing (themes). What would help most. Differences by CSM org if any. Name which agents are strongest and which need support, and why. Five concrete changes to the training. Be specific, quote short phrases when useful, no dashes as punctuation, no filler. Return plain text with the headings as lines starting with ## and bullets starting with - .\n\nDATA:\n"+JSON.stringify(data);
+ const p="You are the QA and Training analyst for RYZE Customer Experience. Judge each reply against our training pointers: understand the concern, use tools well (validate first, never give wrong information), and respond with empathy, positive scripting, alternatives and clarity. Below are practice responses from Tier 2 agents on escalation scenarios, with no ratings assigned yet, plus their own feedback. Write a clear, warm report for April, the QA and Training Manager, with these headings: What is working well. What is not working. How agents handled each scenario (one short paragraph per scenario, include how many chose self, TL or CSM and whether that fits). Which pointer needs the most reinforcement (understanding the concern, using tools, responding to the customer). Difficult conversations agents asked for help with (group into themes with counts). What is confusing (themes). What would help most. Differences by CSM org if any. Note anything useful about how long agents took (minutes_taken). Name which agents are strongest and which need support, and why. Five concrete changes to the training. Be specific, quote short phrases when useful, no dashes as punctuation, no filler. Return plain text with the headings as lines starting with ## and bullets starting with - .\n\nDATA:\n"+JSON.stringify(data);
  try{render(out,await ai("report",p))}catch(e){out.textContent="Could not generate the report right now. Try again in a moment."}b.disabled=false}
 function render(out,t){out.textContent="";let ul=null;t.split("\n").forEach(l=>{if(/^##\s/.test(l)){ul=null;out.append(el("h3",{text:l.replace(/^##\s*/,"")}))}else if(/^-\s/.test(l)){if(!ul){ul=el("ul");out.append(ul)}ul.append(el("li",{text:l.replace(/^-\s*/,"")}))}else if(l.trim()){ul=null;out.append(el("p",{text:l}))}})}
 

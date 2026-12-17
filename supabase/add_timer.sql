@@ -33,8 +33,12 @@ language plpgsql security definer set search_path = public as $$
 declare s timestamptz;
 begin
   select started_at into s from public.attempts where user_id = new.user_id;
-  new.data := jsonb_set(coalesce(new.data, '{}'::jsonb), '{void}',
-              to_jsonb(s is null or now() > s + interval '1 hour'));
+  new.data := coalesce(new.data, '{}'::jsonb);
+  new.data := jsonb_set(new.data, '{void}', to_jsonb(s is null or now() > s + interval '1 hour'));
+  if s is not null then
+    new.data := jsonb_set(new.data, '{startedAt}', to_jsonb((extract(epoch from s) * 1000)::bigint));
+    new.data := jsonb_set(new.data, '{durationSec}', to_jsonb(floor(extract(epoch from (now() - s)))::int));
+  end if;
   return new;
 end $$;
 drop trigger if exists responses_mark_late on public.responses;
