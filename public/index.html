@@ -45,7 +45,7 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <script src="config.js"></script>
 </head><body>
 <header><div class="wrap">
-<div class="eye">RYZE Customer Experience · Tier 2 · v3 no sign-in</div>
+<div class="eye">RYZE Customer Experience · Tier 2 · v3.1 no sign-in</div>
 <h1>Solve It <em>Right</em>: Practice Lab</h1>
 <p id="intro">Three real-style escalations. Write what you are thinking, then write the reply. There are no trick questions. This helps us train you better.</p>
 <nav id="nav"><button id="tabP" aria-selected="true">Practice</button><button id="tabR" aria-selected="false" hidden>Team report</button><button id="tabE" aria-selected="false" hidden>Edit scenarios</button><button id="signout" class="out" hidden>Sign out</button></nav>
@@ -173,7 +173,7 @@ $("#submit").onclick=async()=>{
  if(!sb||!uid){setStatus("Something went wrong starting your session. Reload the page and try again.","err");return}
  const b=$("#submit");b.disabled=true;setStatus("Saving your answers…","info");
  const r=T2.find(x=>x[0]===d.name);const doc={...d,tl:r[1],csm:r[2],submittedAt:Date.now(),coaching:{}};
- try{await db.collection("responses").doc(uid).set(doc)}catch(e){setStatus("We could not save your answers. Please try again in a moment.","err");b.disabled=false;return}
+ try{await db.collection("responses").doc(uid).set(doc)}catch(e){console.error(e);setStatus("We could not save your answers. Details: "+((e&&(e.message||e.details||e.code))||JSON.stringify(e))+(e&&e.hint?" ("+e.hint+")":""),"err");b.disabled=false;return}
  const out=$("#coaching");out.textContent="";
  setStatus("Saved. Claude is reading your replies now, this takes about a minute…","info");
  const res=await Promise.all(SC.map(s=>coach(s,d)));SC.forEach((s,i)=>{if(res[i])doc.coaching[s.id]=res[i]});
