@@ -54,3 +54,5 @@ create policy "scenarios: admin writes" on public.config for all to authenticate
 
 -- 4. Add your managers (replace the address, add one row per person) ----
 -- insert into public.admins (email) values ('april@ryzewith.com');
+
+-- 5. Timer: after running everything above, also run supabase/add_timer.sql

@@ -45,18 +45,21 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <script src="config.js"></script>
 </head><body>
 <header><div class="wrap">
-<div class="eye">RYZE Customer Experience · Tier 2 · v3.2 no sign-in</div>
+<div class="eye">RYZE Customer Experience · Tier 2 · v3.3 timer</div>
 <h1>Solve It <em>Right</em>: Practice Lab</h1>
-<p id="intro">Directions: once you start, you have 1 hour to complete everything. There are three escalations to work through, plus a short feedback section. After 1 hour, click Submit to capture your answers. There are no trick questions.</p>
+<p id="intro">Directions: once you click Start, you have 1 hour to complete everything. There are three escalations to work through, plus a short feedback section. Click Start when you are ready. Answers submitted after 1 hour are saved but marked void. There are no trick questions.</p>
 <nav id="nav"><button id="tabP" aria-selected="true">Practice</button><button id="tabR" aria-selected="false" hidden>Team report</button><button id="tabE" aria-selected="false" hidden>Edit scenarios</button><button id="signout" class="out" hidden>Sign out</button></nav>
 </div></header>
 <main class="wrap">
 <div id="notice"></div>
+<div id="timer" class="msg ok" hidden style="position:sticky;top:8px;z-index:5;font:800 18px Nunito"></div>
 <div class="card" id="signin" hidden><h2>Manager login</h2><p class="sub">For managers only. Agents do not need to sign in.</p>
 <div class="two"><div><label class="l" for="si_email" style="margin-top:0">Work email</label><input id="si_email" type="email" autocomplete="email" placeholder="name@ryzewith.com"></div><div><label class="l" for="si_pw" style="margin-top:0">Password</label><input id="si_pw" type="password" autocomplete="current-password"></div></div>
 <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" id="si_btn" type="button">Sign in</button><button class="btn sec" id="si_cancel" type="button">Cancel</button></div>
 <div id="si_status" aria-live="polite"></div></div>
 <section id="practice">
+<div class="card" id="startcard"><h2>Ready to begin?</h2><p class="sub">You have <b>1 hour</b> to finish. Your timer starts the moment you click Start, and you will not be able to restart it. Answers submitted after 1 hour are still saved, but they are marked <b>void</b>.</p><button class="btn" id="start_btn" type="button">Start</button><div id="start_status" aria-live="polite"></div></div>
+<div id="lab" hidden>
 <div class="card"><h2>1. About you</h2><p class="sub">Pick your name and we will fill in your Team Lead and CSM.</p>
 <div class="two"><div><label class="l" for="who">Your name</label><select id="who"><option value="">Choose your name…</option></select></div>
 <div><label class="l" for="email">Your email address</label><input id="email" type="email" autocomplete="email" placeholder="name@ryzewith.com"></div></div>
@@ -76,6 +79,7 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <div class="card"><p class="sub" style="margin:0 0 12px">When you submit, your answers are saved for the QA and Training team. We will share feedback with you after the session.</p>
 <button class="btn" id="submit">Submit my answers</button><div id="status" aria-live="polite"></div></div>
 <div id="coaching"></div>
+</div>
 </section>
 <section id="report" hidden></section>
 <section id="editor" hidden></section>
@@ -175,7 +179,7 @@ function renderScenarios(){$("#scenarios").textContent="";SC.forEach((s,i)=>{con
  q("why","Why? Walk us through your thought process.","What did you weigh? What would change your mind?");
  q("reply","Write your email reply to the customer.","Write it the way you would send it.",170);
  $("#scenarios").append(c)});refreshMeta()}
-function refreshMeta(){const W=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];$("#intro").textContent="Directions: once you start, you have 1 hour to complete everything. There "+(SC.length==1?"is ":"are ")+(W[SC.length]||SC.length).toLowerCase()+" escalation"+(SC.length==1?"":"s")+" to work through, plus a short feedback section. After 1 hour, click Submit to capture your answers. There are no trick questions.";$("#fh").textContent=(SC.length+2)+". Help us help you";const h=$("#f_hardest"),keep=h.value;h.textContent="";h.append(el("option",{value:"",text:"Choose one…"}));SC.forEach((s,i)=>h.append(el("option",{text:(i+1)+". "+s.title})));h.append(el("option",{text:"None of them felt hard"}));h.value=keep}
+function refreshMeta(){const W=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];$("#intro").textContent="Directions: once you click Start, you have 1 hour to complete everything. There "+(SC.length==1?"is ":"are ")+(W[SC.length]||SC.length).toLowerCase()+" escalation"+(SC.length==1?"":"s")+" to work through, plus a short feedback section. Click Start when you are ready. Answers submitted after 1 hour are saved but marked void. There are no trick questions.";$("#fh").textContent=(SC.length+2)+". Help us help you";const h=$("#f_hardest"),keep=h.value;h.textContent="";h.append(el("option",{value:"",text:"Choose one…"}));SC.forEach((s,i)=>h.append(el("option",{text:(i+1)+". "+s.title})));h.append(el("option",{text:"None of them felt hard"}));h.value=keep}
 renderScenarios();
 const hb=$("#f_help");HELP.forEach((h,i)=>hb.append(el("label",{},[el("input",{type:"checkbox",value:h}),el("span",{text:h})])));
 
@@ -184,17 +188,37 @@ function collect(){const d={name:who.value,email:val("email"),scenarios:{},feedb
  SC.forEach(s=>{d.scenarios[s.id]={ask:val(s.id+"_ask"),tools:val(s.id+"_tools"),decision:(document.querySelector('input[name="'+s.id+'_dec"]:checked')||{}).value||"",why:val(s.id+"_why"),reply:val(s.id+"_reply")}});return d}
 function setStatus(t,c){const s=$("#status");s.textContent="";if(t)s.append(el("div",{cls:"msg "+c,text:t}))}
 
+// ---- timer ----
+const LIMIT=3600000;let startedAt=null,timerId=null,skew=0;
+async function serverSkew(){try{const{data}=await sb.rpc("server_now");return new Date(data).getTime()-Date.now()}catch(e){return 0}}
+function tick(){const left=startedAt+LIMIT-(Date.now()+skew),t=$("#timer");
+ if(left>0){const m=Math.floor(left/60000),s=Math.floor(left%60000/1000);t.textContent="Time left: "+m+":"+String(s).padStart(2,"0");t.className="msg "+(left<600000?"info":"ok")}
+ else{t.textContent="Time is up. You can still submit, but your answers will be marked void.";t.className="msg err"}}
+function beginLab(ts){startedAt=ts;$("#startcard").hidden=true;$("#lab").hidden=false;$("#timer").hidden=false;tick();clearInterval(timerId);timerId=setInterval(tick,1000)}
+function resetLab(){clearInterval(timerId);startedAt=null;$("#startcard").hidden=false;$("#lab").hidden=true;$("#timer").hidden=true;$("#start_btn").disabled=false;$("#start_status").textContent="";setStatus("");
+ $("#lab").querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);$("#submit").textContent="Submit my answers";
+ $("#lab").querySelectorAll("textarea,input[type=text],input[type=email]").forEach(x=>x.value="");$("#lab").querySelectorAll("input[type=radio],input[type=checkbox]").forEach(x=>x.checked=false);$("#lab").querySelectorAll("select").forEach(x=>x.selectedIndex=0);who.onchange()}
+function lockLab(d){clearInterval(timerId);$("#timer").hidden=true;$("#lab").querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=true);$("#submit").textContent="Submitted";
+ setStatus(d.void?"Your answers were saved, but they came in after the 1 hour limit, so they are marked void.":"Thank you! Your answers are saved.",d.void?"info":"ok")}
+$("#start_btn").onclick=async()=>{const b=$("#start_btn"),s=$("#start_status");s.textContent="";if(!sb||!uid){s.append(el("div",{cls:"msg err",text:"Reload the page and try again."}));return}
+ b.disabled=true;const{error}=await sb.from("attempts").insert({user_id:uid});
+ if(error&&error.code!=="23505"){b.disabled=false;s.append(el("div",{cls:"msg err",text:"Could not start the timer: "+error.message}));return}
+ const{data,error:e2}=await sb.from("attempts").select("started_at").eq("user_id",uid).maybeSingle();
+ if(e2||!data){b.disabled=false;s.append(el("div",{cls:"msg err",text:"Could not start the timer. Please try again."}));return}
+ skew=await serverSkew();beginLab(new Date(data.started_at).getTime())};
+
 $("#submit").onclick=async()=>{
  const d=collect();
  if(!d.name||!/^\S+@\S+\.\S+$/.test(d.email)){setStatus("Please choose your name and add a valid email address.","err");return}
  const missing=SC.filter(s=>!d.scenarios[s.id].reply||!d.scenarios[s.id].why);
  if(missing.length){setStatus("Please add your thought process and your reply for every scenario. Missing: "+missing.map(s=>s.title).join(", ")+".","err");return}
  if(!sb||!uid){setStatus("Something went wrong starting your session. Reload the page and try again.","err");return}
+ if(!startedAt){setStatus("Please click Start first.","err");return}
  const b=$("#submit");b.disabled=true;setStatus("Saving your answers…","info");
- const r=T2.find(x=>x[0]===d.name);const doc={...d,tl:r[1],csm:r[2],submittedAt:Date.now(),coaching:{}};
- try{await db.collection("responses").doc(uid).set(doc)}catch(e){console.error(e);setStatus("We could not save your answers. Details: "+((e&&(e.message||e.details||e.code))||JSON.stringify(e))+(e&&e.hint?" ("+e.hint+")":""),"err");b.disabled=false;return}
- const out=$("#coaching");out.textContent="";
- setStatus("Thank you! Your answers are saved.","ok");b.disabled=false;b.textContent="Update my answers";$("#status").scrollIntoView({behavior:"smooth"})};
+ const r=T2.find(x=>x[0]===d.name);const doc={...d,tl:r[1],csm:r[2],submittedAt:Date.now()};
+ try{await db.collection("responses").doc(uid).set(doc)}catch(e){console.error(e);if(/row-level security|duplicate/i.test((e&&e.message)||"")){setStatus("You have already submitted your answers.","info");b.disabled=true;return}setStatus("We could not save your answers. Details: "+((e&&(e.message||e.details||e.code))||JSON.stringify(e))+(e&&e.hint?" ("+e.hint+")":""),"err");b.disabled=false;return}
+ let saved=null;try{saved=(await db.collection("responses").doc(uid).get()).data()}catch(e){}
+ lockLab(saved||{...doc,void:Date.now()>startedAt+LIMIT+skew});$("#status").scrollIntoView({behavior:"smooth"})};
 
 // report
 const tabP=$("#tabP"),tabR=$("#tabR"),tabE=$("#tabE");
@@ -206,24 +230,24 @@ async function loadReport(){const R=$("#report");R.textContent="Loading response
  R.textContent="";
  const n=ALL.length,rat=k=>ALL.reduce((a,d)=>a+Object.values(d.coaching||{}).filter(c=>c&&String(c.rating).startsWith(k)).length,0);
  const total=T2.length,conf=n?(ALL.reduce((a,d)=>a+(+d.feedback.confidence||0),0)/n).toFixed(1):"-";
- const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Avg confidence",conf+" / 5"],["Latest submission",n?new Date(Math.max(...ALL.map(d=>d.submittedAt||0))).toLocaleDateString():"-"]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
- const gen=el("div",{cls:"card"},[el("h2",{text:"Claude's team report"}),el("p",{cls:"sub",text:"What is good, what is not, and how agents handled each scenario. Based on everyone who has submitted."})]);
+ const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Void (late)",ALL.filter(d=>d.void).length],["Avg confidence",conf+" / 5"],["Latest submission",n?new Date(Math.max(...ALL.map(d=>d.submittedAt||0))).toLocaleDateString():"-"]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
+ const gen=el("div",{cls:"card"},[el("h2",{text:"Claude's team report"}),el("p",{cls:"sub",text:"What is good, what is not, and how agents handled each scenario. Based on everyone who submitted within the hour. Late (void) answers are listed below but left out of this report."})]);
  const gb=el("button",{cls:"btn",text:"Generate team report"});const go=el("div",{cls:"rep",id:"repout"});gen.append(gb,go);R.append(gen);
  gb.onclick=()=>genReport(gb,go);
  const tc=el("div",{cls:"card"},[el("h2",{text:"Who has responded"})]);const tw=el("div",{cls:"tw"});const tb=el("table");
- tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM","Submitted"].map(h=>el("th",{text:h})))]));const body=el("tbody");
+ tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM","Submitted","Status"].map(h=>el("th",{text:h})))]));const body=el("tbody");
  const pr=c=>c?c.rating:"-";
- ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,d.submittedAt?new Date(d.submittedAt).toLocaleDateString():"-"].map(t=>el("td",{text:String(t)}))))});
- if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:"4"})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
+ ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,d.submittedAt?new Date(d.submittedAt).toLocaleDateString():"-",d.void?"Void (late)":"On time"].map(t=>el("td",{text:String(t)}))))});
+ if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:"5"})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
  const dc=el("div",{cls:"card"},[el("h2",{text:"Every answer"}),el("p",{cls:"sub",text:"Open an agent to read their thinking, reply and feedback."})]);
- ALL.forEach(d=>{const dt=el("details");dt.append(el("summary",{text:d.name+" · "+d.tl+" · "+d.csm}));
+ ALL.forEach(d=>{const dt=el("details");dt.append(el("summary",{text:d.name+" · "+d.tl+" · "+d.csm+(d.void?" · VOID (late)":"")}));
   SC.forEach(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id];dt.append(el("h3",{text:s.title,style:"margin:12px 0 4px;font-size:16px"}),el("p",{cls:"pre",text:"Decision: "+x.decision+"\nThinking: "+x.why+"\n\nReply:\n"+x.reply}))});
   const f=d.feedback;dt.append(el("p",{cls:"pre",text:"Needs more help with: "+f.hard+"\nConfusing: "+f.confusing+"\nHardest: "+f.hardest+"\nWould help: "+(f.help||[]).join("; ")+"\nOther: "+f.more}));dc.append(dt)});R.append(dc)}
 async function genReport(b,out){
- if(!ALL.length){out.textContent="No responses yet.";return}
+ const valid=ALL.filter(d=>!d.void);if(!valid.length){out.textContent="No on-time responses yet. Late (void) answers are not included in the report.";return}
  b.disabled=true;out.textContent="Claude is reading every response. This can take a minute…";
  const cut=(t,n)=>String(t||"").slice(0,n);
- const data=ALL.map(d=>({agent:d.name,tl:d.tl,csm:d.csm,confidence:d.feedback.confidence,hard:cut(d.feedback.hard,400),confusing:cut(d.feedback.confusing,400),help:d.feedback.help,more:cut(d.feedback.more,200),
+ const data=valid.map(d=>({agent:d.name,tl:d.tl,csm:d.csm,confidence:d.feedback.confidence,hard:cut(d.feedback.hard,400),confusing:cut(d.feedback.confusing,400),help:d.feedback.help,more:cut(d.feedback.more,200),
   scenarios:SC.map(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id]||{};return{s:s.title,decision:x.decision,why:cut(x.why,350),reply:cut(x.reply,500)}})}));
  const p="You are the QA and Training analyst for RYZE Customer Experience. Judge each reply against our training pointers: understand the concern, use tools well (validate first, never give wrong information), and respond with empathy, positive scripting, alternatives and clarity. Below are practice responses from Tier 2 agents on escalation scenarios, with no ratings assigned yet, plus their own feedback. Write a clear, warm report for April, the QA and Training Manager, with these headings: What is working well. What is not working. How agents handled each scenario (one short paragraph per scenario, include how many chose self, TL or CSM and whether that fits). Which pointer needs the most reinforcement (understanding the concern, using tools, responding to the customer). Difficult conversations agents asked for help with (group into themes with counts). What is confusing (themes). What would help most. Differences by CSM org if any. Name which agents are strongest and which need support, and why. Five concrete changes to the training. Be specific, quote short phrases when useful, no dashes as punctuation, no filler. Return plain text with the headings as lines starting with ## and bullets starting with - .\n\nDATA:\n"+JSON.stringify(data);
  try{render(out,await ai("report",p))}catch(e){out.textContent="Could not generate the report right now. Try again in a moment."}b.disabled=false}
@@ -267,10 +291,16 @@ $("#si_btn").onclick=async()=>{const em=$("#si_email").value.trim(),pw=$("#si_pw
  if(r.error)s.append(el("div",{cls:"msg err",text:"Wrong email or password."}));else $("#signin").hidden=true};
 $("#signout").onclick=async()=>{await sb.auth.signOut()};
 async function loadScenarios(){try{const c=await db.collection("config").doc("scenarios").get();if(c.exists&&c.data().list&&c.data().list.length){SC=c.data().list;renderScenarios()}}catch(e){}}
-async function loadMine(){try{const s=await db.collection("responses").doc(uid).get();if(s.exists){const d=s.data();who.value=d.name;who.onchange();$("#email").value=d.email||"";
-  SC.forEach(sc=>{const x=d.scenarios[sc.id]||{};["ask","tools","why","reply"].forEach(k=>{const e=$("#"+sc.id+"_"+k);if(e)e.value=x[k]||""});const r=document.querySelector('input[name="'+sc.id+'_dec"][value="'+x.decision+'"]');if(r)r.checked=true});
+async function loadMine(){try{
+ skew=await serverSkew();
+ const{data:at}=await sb.from("attempts").select("started_at").eq("user_id",uid).maybeSingle();
+ const s=await db.collection("responses").doc(uid).get();
+ if(at)beginLab(new Date(at.started_at).getTime());
+ if(s.exists){const d=s.data();if(!at){$("#startcard").hidden=true;$("#lab").hidden=false}
+  who.value=d.name;who.onchange();$("#email").value=d.email||"";
+  SC.forEach(sc=>{const x=(d.scenarios||{})[sc.id]||{};["ask","tools","why","reply"].forEach(k=>{const e=$("#"+sc.id+"_"+k);if(e)e.value=x[k]||""});const r=document.querySelector('input[name="'+sc.id+'_dec"][value="'+x.decision+'"]');if(r)r.checked=true});
   const f=d.feedback||{};$("#f_hard").value=f.hard||"";$("#f_conf").value=f.confusing||"";$("#f_hardest").value=f.hardest||"";$("#f_conf5").value=f.confidence||"";$("#f_more").value=f.more||"";hb.querySelectorAll("input").forEach(i=>i.checked=(f.help||[]).includes(i.value));
-  note("Welcome back. Your earlier answers are loaded, and you can update them.","ok")}}catch(e){}}
+  lockLab(d)}}catch(e){console.error(e)}}
 let lastUid="__none__";
 async function onSession(session){
  if(!session){const{error}=await sb.auth.signInAnonymously();if(error)note("Could not start. Ask the admin to turn on anonymous sign-ins in Supabase. ("+error.message+")","err");return}
@@ -278,7 +308,7 @@ async function onSession(session){
  $("#signout").hidden=!mgr;$("#mgr").hidden=mgr;canSee=false;note("");
  if(mgr){try{const{data}=await sb.rpc("is_admin");canSee=data===true}catch(e){}}
  tabR.hidden=tabE.hidden=!canSee;if(!canSee)show("practice");
- await loadScenarios();await loadMine()}
+ resetLab();await loadScenarios();await loadMine()}
 (async()=>{
  if(!sb){note("This site is not connected to Supabase yet. Fill in public/config.js.","err");return}
  await loadScenarios();
