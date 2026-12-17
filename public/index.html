@@ -45,9 +45,9 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <script src="config.js"></script>
 </head><body>
 <header><div class="wrap">
-<div class="eye">RYZE Customer Experience · Tier 2 · v3.1 no sign-in</div>
+<div class="eye">RYZE Customer Experience · Tier 2 · v3.2 no sign-in</div>
 <h1>Solve It <em>Right</em>: Practice Lab</h1>
-<p id="intro">Three real-style escalations. Write what you are thinking, then write the reply. There are no trick questions. This helps us train you better.</p>
+<p id="intro">Directions: once you start, you have 1 hour to complete everything. There are three escalations to work through, plus a short feedback section. After 1 hour, click Submit to capture your answers. There are no trick questions.</p>
 <nav id="nav"><button id="tabP" aria-selected="true">Practice</button><button id="tabR" aria-selected="false" hidden>Team report</button><button id="tabE" aria-selected="false" hidden>Edit scenarios</button><button id="signout" class="out" hidden>Sign out</button></nav>
 </div></header>
 <main class="wrap">
@@ -73,8 +73,8 @@ nav .out{margin-left:auto;background:transparent;border-color:#E8D8B8;color:#E8D
 <div class="opts" id="f_help"></div>
 <label class="l" for="f_more">Anything else you want us to know?</label><textarea id="f_more" style="min-height:80px"></textarea>
 </div>
-<div class="card"><p class="sub" style="margin:0 0 12px">When you submit, Claude gives you quick coaching on each reply. Your answers, name and coaching are visible to the QA and Training team, your CSM and your Team Lead.</p>
-<button class="btn" id="submit">Submit and get my coaching</button><div id="status" aria-live="polite"></div></div>
+<div class="card"><p class="sub" style="margin:0 0 12px">When you submit, your answers are saved for the QA and Training team. We will share feedback with you after the session.</p>
+<button class="btn" id="submit">Submit my answers</button><div id="status" aria-live="polite"></div></div>
 <div id="coaching"></div>
 </section>
 <section id="report" hidden></section>
@@ -96,15 +96,42 @@ const T2=[
 ["Earleanne Ducena","Leah Agustin","FJ Marigsa"],["Karla Wenceslao","Leah Agustin","FJ Marigsa"],["Pearly Pacyaan","Maria Krisha Buena","FJ Marigsa"],
 ["Jeremiah Lusterio","Meg Concepcion","FJ Marigsa"]];
 const DEFAULT_SC=[
-{id:"s1",tag:"Scenario 1 · Returns",title:"The expired return label",
- msg:"Hi, I sent my order back a couple of weeks ago with the return label you gave me and I still do not have my refund. This is my second time writing in. I dropped it off at the post office, so I am not sure what else you need from me. Can you please just refund me?",
- facts:["The order was $72.","The return was set up in Loop.","The prepaid label had already expired when the customer used it, and the tracking number cannot be verified.","The customer has not sent a receipt."]},
-{id:"s2",tag:"Scenario 2 · Subscriptions",title:"Come back, but at a lower price",
- msg:"I cancelled my subscription a while ago, but I got your email with the offer to come back. I have been with you since May of last year and I would love to reactivate. I can only do it if my next order is $27 for the main bag and $18 for the add-on bag. If that works, I am in.",
- facts:["She has been a subscriber since May 2025 and cancelled.","The reactivation email included the RYZENSHINE discount.","The price she asks for is lower than what the discount gives her."]},
-{id:"s3",tag:"Scenario 3 · Refunds and tone",title:"I cannot wait for the return",
- msg:"I did not know I had a subscription and another box showed up. My family is going through a really hard time right now and I cannot afford to wait weeks for a refund. I do not want to deal with a return either. Please just refund me today.",
- facts:["The subscription was created at checkout, and the customer says she did not know.","The subscription is cancelled and the Loop return link was already sent.","The order value is about $80.","She mentioned hardship. She has not mentioned a bank dispute, a review or social media."]}];
+{
+"id": "s1",
+"tag": "Scenario 1",
+"title": "Refund Follow Up",
+"msg": "Hi, I sent my order back a couple of weeks ago with the return label you gave me and I still do not have my refund. I badly need the money. I dropped it off at the post office, so I am not sure what else you need from me. Can you please just refund me?",
+"facts": [
+"The order was $72.",
+"The return was set up in Loop.",
+"The prepaid label says \"Label has been printed. USPS is awaiting package.\"",
+"The customer has not sent a receipt."
+]
+},
+{
+"id": "s2",
+"tag": "Scenario 2",
+"title": "Replacement",
+"msg": "My order was damaged and the bag was punctured. I'm a new customer and this is extremely disappointing! I need you to refund my money and send me another bag as a courtesy. I'm NOT happy and may not buy from you again!",
+"facts": [
+"She's a new customer.",
+"Order is for 1 bag of coffee",
+"Based on the photos, the box was damaged/punctured while in transit."
+]
+},
+{
+"id": "s3",
+"tag": "Scenario 3",
+"title": "Immediate Refund",
+"msg": "I did not know I had a subscription and another box showed up. My family is going through a really hard time right now and I cannot afford to wait weeks for a refund. I do not want to deal with a return either. Please just refund me today. - Stacy",
+"facts": [
+"The subscription was created at checkout, and the customer says she did not know.",
+"We've advised her to return in a previous conversation.",
+"The subscription is cancelled and the Loop return link was already sent.",
+"The order value is about $80."
+]
+}
+];
 let SC=DEFAULT_SC;
 const HELP=["More practice scenarios like these","A simple decision guide for refunds and exceptions","Macros and sample replies","Shadowing a CSM or a strong Tier 2","Regular office hours with a CSM","Clearer Help Center articles","More time to investigate before replying"];
 const $=s=>document.querySelector(s);
@@ -148,7 +175,7 @@ function renderScenarios(){$("#scenarios").textContent="";SC.forEach((s,i)=>{con
  q("why","Why? Walk us through your thought process.","What did you weigh? What would change your mind?");
  q("reply","Write your email reply to the customer.","Write it the way you would send it.",170);
  $("#scenarios").append(c)});refreshMeta()}
-function refreshMeta(){const W=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];$("#intro").textContent=(W[SC.length]||SC.length)+" real-style escalation"+(SC.length==1?"":"s")+". Write what you are thinking, then write the reply. There are no trick questions. This helps us train you better.";$("#fh").textContent=(SC.length+2)+". Help us help you";const h=$("#f_hardest"),keep=h.value;h.textContent="";h.append(el("option",{value:"",text:"Choose one…"}));SC.forEach((s,i)=>h.append(el("option",{text:(i+1)+". "+s.title})));h.append(el("option",{text:"None of them felt hard"}));h.value=keep}
+function refreshMeta(){const W=["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];$("#intro").textContent="Directions: once you start, you have 1 hour to complete everything. There "+(SC.length==1?"is ":"are ")+(W[SC.length]||SC.length).toLowerCase()+" escalation"+(SC.length==1?"":"s")+" to work through, plus a short feedback section. After 1 hour, click Submit to capture your answers. There are no trick questions.";$("#fh").textContent=(SC.length+2)+". Help us help you";const h=$("#f_hardest"),keep=h.value;h.textContent="";h.append(el("option",{value:"",text:"Choose one…"}));SC.forEach((s,i)=>h.append(el("option",{text:(i+1)+". "+s.title})));h.append(el("option",{text:"None of them felt hard"}));h.value=keep}
 renderScenarios();
 const hb=$("#f_help");HELP.forEach((h,i)=>hb.append(el("label",{},[el("input",{type:"checkbox",value:h}),el("span",{text:h})])));
 
@@ -156,14 +183,6 @@ const val=id=>($("#"+id)?.value||"").trim();
 function collect(){const d={name:who.value,email:val("email"),scenarios:{},feedback:{hard:val("f_hard"),confusing:val("f_conf"),hardest:val("f_hardest"),confidence:val("f_conf5"),help:[...hb.querySelectorAll("input:checked")].map(x=>x.value),more:val("f_more")}};
  SC.forEach(s=>{d.scenarios[s.id]={ask:val(s.id+"_ask"),tools:val(s.id+"_tools"),decision:(document.querySelector('input[name="'+s.id+'_dec"]:checked')||{}).value||"",why:val(s.id+"_why"),reply:val(s.id+"_reply")}});return d}
 function setStatus(t,c){const s=$("#status");s.textContent="";if(t)s.append(el("div",{cls:"msg "+c,text:t}))}
-
-const RUBRIC=`You are a warm, practical QA and training coach at RYZE Superfoods, a mushroom coffee brand. A Tier 2 customer service agent practiced an escalation. Review their work.
-The three pointers of our training are: 1) Understand the customer's concern: what they truly need, and whether we have all the information. 2) Use our tools well: Shopify, Recharge, Loop, ShipBob, Zendesk, the Help Center. Validate first, then respond. Never give wrong information. 3) Respond well: empathetic tone, positive scripting (say what we can do), offer alternatives, be clear and concise.
-Tier 2 agents are expected to resolve what they can on their own, check with their Team Lead when unsure, and only escalate to a CSM when it is truly beyond their scope. Judge the reasoning and the communication. Do not invent exact policy numbers; if the agent states a policy, treat it as their understanding. Replies are emails, so they should not use dashes as punctuation.
-Return ONLY JSON: {"rating":"Strong"|"Solid"|"Needs support","good":[up to 3 short strings],"improve":[up to 3 short strings, each specific and kind],"handling":"two sentences on how the agent handled it overall","pointer_gaps":[subset of "Understanding the concern","Using tools","Responding to the customer"],"decision_fit":"fits"|"too cautious"|"too loose"|"unclear"}`;
-async function coach(s,d){const x=d.scenarios[s.id];
- const p=RUBRIC+"\n\nSCENARIO: "+s.title+"\nCustomer message: "+s.msg+"\nTicket facts: "+s.facts.join(" ")+"\n\nAGENT WORK\nWhat the customer is asking: "+x.ask+"\nTools they would check: "+x.tools+"\nWho decides: "+x.decision+"\nTheir thought process: "+x.why+"\nTheir reply:\n"+x.reply;
- try{return parseJson(await ai("coach",p))}catch(e){return null}}
 
 $("#submit").onclick=async()=>{
  const d=collect();
@@ -175,15 +194,7 @@ $("#submit").onclick=async()=>{
  const r=T2.find(x=>x[0]===d.name);const doc={...d,tl:r[1],csm:r[2],submittedAt:Date.now(),coaching:{}};
  try{await db.collection("responses").doc(uid).set(doc)}catch(e){console.error(e);setStatus("We could not save your answers. Details: "+((e&&(e.message||e.details||e.code))||JSON.stringify(e))+(e&&e.hint?" ("+e.hint+")":""),"err");b.disabled=false;return}
  const out=$("#coaching");out.textContent="";
- setStatus("Saved. Claude is reading your replies now, this takes about a minute…","info");
- const res=await Promise.all(SC.map(s=>coach(s,d)));SC.forEach((s,i)=>{if(res[i])doc.coaching[s.id]=res[i]});
- try{await db.collection("responses").doc(uid).set(doc)}catch(e){}
- SC.forEach((s,i)=>{const c=res[i];const box=el("div",{cls:"card"},[el("span",{cls:"tag",text:"Your coaching"}),el("h2",{text:s.title})]);
-  if(!c){box.append(el("p",{cls:"sub",text:"Coaching was not available for this one. Your answers are saved."}))}
-  else{box.append(el("span",{cls:"pill "+String(c.rating).split(" ")[0],text:c.rating}),el("p",{text:c.handling||""}));
-   const k=el("div",{cls:"coach"});const g=el("div",{cls:"good"},[el("h3",{text:"What worked"}),el("ul",{},(c.good||[]).map(t=>el("li",{text:t})))]);const m=el("div",{cls:"imp"},[el("h3",{text:"Try next time"}),el("ul",{},(c.improve||[]).map(t=>el("li",{text:t})))]);k.append(g,m);box.append(k)}
-  out.append(box)});
- setStatus("Thank you! Your answers are saved.","ok");b.disabled=false;b.textContent="Update my answers";out.scrollIntoView({behavior:"smooth"})};
+ setStatus("Thank you! Your answers are saved.","ok");b.disabled=false;b.textContent="Update my answers";$("#status").scrollIntoView({behavior:"smooth"})};
 
 // report
 const tabP=$("#tabP"),tabR=$("#tabR"),tabE=$("#tabE");
@@ -195,26 +206,26 @@ async function loadReport(){const R=$("#report");R.textContent="Loading response
  R.textContent="";
  const n=ALL.length,rat=k=>ALL.reduce((a,d)=>a+Object.values(d.coaching||{}).filter(c=>c&&String(c.rating).startsWith(k)).length,0);
  const total=T2.length,conf=n?(ALL.reduce((a,d)=>a+(+d.feedback.confidence||0),0)/n).toFixed(1):"-";
- const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Avg confidence",conf+" / 5"],["Strong replies",rat("Strong")],["Solid replies",rat("Solid")],["Needs support",rat("Needs")]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
+ const st=el("div",{cls:"stats"});[["Responded",n+" of "+total],["Avg confidence",conf+" / 5"],["Latest submission",n?new Date(Math.max(...ALL.map(d=>d.submittedAt||0))).toLocaleDateString():"-"]].forEach(([k,v])=>st.append(el("div",{cls:"stat"},[el("div",{cls:"n",text:String(v)}),el("div",{cls:"k",text:k})])));R.append(st);
  const gen=el("div",{cls:"card"},[el("h2",{text:"Claude's team report"}),el("p",{cls:"sub",text:"What is good, what is not, and how agents handled each scenario. Based on everyone who has submitted."})]);
  const gb=el("button",{cls:"btn",text:"Generate team report"});const go=el("div",{cls:"rep",id:"repout"});gen.append(gb,go);R.append(gen);
  gb.onclick=()=>genReport(gb,go);
  const tc=el("div",{cls:"card"},[el("h2",{text:"Who has responded"})]);const tw=el("div",{cls:"tw"});const tb=el("table");
- tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM",...SC.map((s,i)=>"S"+(i+1)),"Confidence"].map(h=>el("th",{text:h})))]));const body=el("tbody");
+ tb.append(el("thead",{},[el("tr",{},["Agent","Team Lead","CSM","Submitted"].map(h=>el("th",{text:h})))]));const body=el("tbody");
  const pr=c=>c?c.rating:"-";
- ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,...SC.map(s=>pr(c[s.id])),d.feedback.confidence||"-"].map(t=>el("td",{text:String(t)}))))});
- if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:String(4+SC.length)})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
+ ALL.forEach(d=>{const c=d.coaching||{};body.append(el("tr",{},[d.name,d.tl,d.csm,d.submittedAt?new Date(d.submittedAt).toLocaleDateString():"-"].map(t=>el("td",{text:String(t)}))))});
+ if(!n)body.append(el("tr",{},[el("td",{text:"No responses yet.",colspan:"4"})]));tb.append(body);tw.append(tb);tc.append(tw);R.append(tc);
  const dc=el("div",{cls:"card"},[el("h2",{text:"Every answer"}),el("p",{cls:"sub",text:"Open an agent to read their thinking, reply and feedback."})]);
  ALL.forEach(d=>{const dt=el("details");dt.append(el("summary",{text:d.name+" · "+d.tl+" · "+d.csm}));
-  SC.forEach(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id];dt.append(el("h3",{text:s.title,style:"margin:12px 0 4px;font-size:16px"}),el("p",{cls:"pre",text:"Decision: "+x.decision+"\nThinking: "+x.why+"\n\nReply:\n"+x.reply}));if(c)dt.append(el("p",{text:"Claude: "+c.rating+". "+c.handling,style:"color:var(--muted)"}))});
+  SC.forEach(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id];dt.append(el("h3",{text:s.title,style:"margin:12px 0 4px;font-size:16px"}),el("p",{cls:"pre",text:"Decision: "+x.decision+"\nThinking: "+x.why+"\n\nReply:\n"+x.reply}))});
   const f=d.feedback;dt.append(el("p",{cls:"pre",text:"Needs more help with: "+f.hard+"\nConfusing: "+f.confusing+"\nHardest: "+f.hardest+"\nWould help: "+(f.help||[]).join("; ")+"\nOther: "+f.more}));dc.append(dt)});R.append(dc)}
 async function genReport(b,out){
  if(!ALL.length){out.textContent="No responses yet.";return}
  b.disabled=true;out.textContent="Claude is reading every response. This can take a minute…";
  const cut=(t,n)=>String(t||"").slice(0,n);
  const data=ALL.map(d=>({agent:d.name,tl:d.tl,csm:d.csm,confidence:d.feedback.confidence,hard:cut(d.feedback.hard,400),confusing:cut(d.feedback.confusing,400),help:d.feedback.help,more:cut(d.feedback.more,200),
-  scenarios:SC.map(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id]||{};return{s:s.title,decision:x.decision,why:cut(x.why,350),reply:cut(x.reply,500),rating:c.rating,gaps:c.pointer_gaps,fit:c.decision_fit}})}));
- const p="You are the QA and Training analyst for RYZE Customer Experience. Below are practice responses from Tier 2 agents on escalation scenarios, with coaching ratings already assigned, plus their own feedback. Write a clear, warm report for April, the QA and Training Manager, with these headings: What is working well. What is not working. How agents handled each scenario (one short paragraph per scenario, include how many chose self, TL or CSM and whether that fits). Which pointer needs the most reinforcement (understanding the concern, using tools, responding to the customer). Difficult conversations agents asked for help with (group into themes with counts). What is confusing (themes). What would help most. Differences by CSM org if any. Five concrete changes to the training. Be specific, quote short phrases when useful, no dashes as punctuation, no filler. Return plain text with the headings as lines starting with ## and bullets starting with - .\n\nDATA:\n"+JSON.stringify(data);
+  scenarios:SC.map(s=>{const x=d.scenarios[s.id]||{},c=(d.coaching||{})[s.id]||{};return{s:s.title,decision:x.decision,why:cut(x.why,350),reply:cut(x.reply,500)}})}));
+ const p="You are the QA and Training analyst for RYZE Customer Experience. Judge each reply against our training pointers: understand the concern, use tools well (validate first, never give wrong information), and respond with empathy, positive scripting, alternatives and clarity. Below are practice responses from Tier 2 agents on escalation scenarios, with no ratings assigned yet, plus their own feedback. Write a clear, warm report for April, the QA and Training Manager, with these headings: What is working well. What is not working. How agents handled each scenario (one short paragraph per scenario, include how many chose self, TL or CSM and whether that fits). Which pointer needs the most reinforcement (understanding the concern, using tools, responding to the customer). Difficult conversations agents asked for help with (group into themes with counts). What is confusing (themes). What would help most. Differences by CSM org if any. Name which agents are strongest and which need support, and why. Five concrete changes to the training. Be specific, quote short phrases when useful, no dashes as punctuation, no filler. Return plain text with the headings as lines starting with ## and bullets starting with - .\n\nDATA:\n"+JSON.stringify(data);
  try{render(out,await ai("report",p))}catch(e){out.textContent="Could not generate the report right now. Try again in a moment."}b.disabled=false}
 function render(out,t){out.textContent="";let ul=null;t.split("\n").forEach(l=>{if(/^##\s/.test(l)){ul=null;out.append(el("h3",{text:l.replace(/^##\s*/,"")}))}else if(/^-\s/.test(l)){if(!ul){ul=el("ul");out.append(ul)}ul.append(el("li",{text:l.replace(/^-\s*/,"")}))}else if(l.trim()){ul=null;out.append(el("p",{text:l}))}})}
 
